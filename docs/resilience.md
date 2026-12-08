@@ -29,7 +29,10 @@ which calls `setExitCode(1)` **only** in that catch.
 - **Config error** (missing token/environment) → surfaced with `log.error` in `onBegin`/`onInit`,
   *before* tests run, but **does not** fail the build (the exit-code hard-fail is reserved for the
   transport auth/malformed cases).
-- **Unresolved commit** → warn + skip submission (see [`conventions.md`](conventions.md)).
+- **Unresolved commit** → a one-line notice; results are still submitted, without a commit (see
+  [`conventions.md`](conventions.md)).
+- **Invalid component** (`NOHOTFIX_COMPONENT` outside the key format) → a warning; results are
+  still submitted, without a component.
 - **Warned transport** (429/5xx/network/other) → warn, exit unchanged.
 - **`CiTransportError`** (401/403/400) → `log.error` + `setExitCode(1)`. The single red path.
 

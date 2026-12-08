@@ -7,7 +7,8 @@
 It holds the ~70% of logic shared by every reporter:
 
 - **status** — `mapStatus` (runner outcome → server enum; never silently `passed`)
-- **commit** — `resolveCommit` (CI-provider priority; never invents a commit)
+- **commit** — `resolveCommit` (CI-provider priority; a missing commit is fine, results are
+  reported without one)
 - **config** — `resolveConfig` (env > options, required-field validation)
 - **idempotency** — `buildIdempotencyKey` (sha256, shard- and chunk-safe) + `chunk`
 - **transport** — `submitResults` / `submitAll` (resilient-by-default; the warn-vs-fail matrix) + `ping`

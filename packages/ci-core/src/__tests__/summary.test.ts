@@ -9,6 +9,7 @@ const results: CiResultInput[] = [
 
 const disposition: IngestionDisposition = {
   commit: 'c',
+  component: null,
   environment: 'production',
   accepted: 1,
   ignored: [{ ciKey: 'typo.key', reason: 'unknown_ci_key' }],
@@ -87,6 +88,51 @@ describe('writeSummary (console)', () => {
       d,
     );
     expect(d.calls.warn.some((m) => /unreachable.*not affected/s.test(m))).toBe(true);
+  });
+});
+
+describe('writeSummary (attribution, 118)', () => {
+  it('prints the commit and component when set', () => {
+    const d = deps({ GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: '/tmp/s.md' });
+    writeSummary(
+      {
+        apiUrl: 'x',
+        dryRun: false,
+        commit: 'abc123',
+        component: 'quote-api',
+        lines: buildSummaryLines(results, disposition),
+        warnings: [],
+      },
+      d,
+    );
+    expect(d.calls.info).toContain('[NoHotfix] Commit abc123 · component quote-api');
+    expect(d.calls.files[0]).toMatch(/Commit abc123 · component quote-api/);
+  });
+
+  it('prints only the component when there is no commit', () => {
+    const d = deps();
+    writeSummary(
+      {
+        apiUrl: 'x',
+        dryRun: true,
+        commit: null,
+        component: 'quote-api',
+        lines: buildSummaryLines(results, null, { pending: true }),
+        warnings: [],
+      },
+      d,
+    );
+    expect(d.calls.info).toContain('[NoHotfix] component quote-api');
+    expect(d.calls.info.some((m) => /Commit/.test(m))).toBe(false);
+  });
+
+  it('prints no attribution line when neither is set', () => {
+    const d = deps();
+    writeSummary(
+      { apiUrl: 'x', dryRun: false, lines: buildSummaryLines(results, disposition), warnings: [] },
+      d,
+    );
+    expect(d.calls.info.some((m) => /Commit|component/.test(m))).toBe(false);
   });
 });
 

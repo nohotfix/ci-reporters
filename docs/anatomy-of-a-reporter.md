@@ -71,14 +71,15 @@ A default class implementing the runner's `Reporter` interface. Copy the structu
 - **Constructor** — accept `ReporterOptions` plus the test hooks (`env`, `fetchImpl`, `logger`,
   `setExitCode`, `retries`, `sleep`, `appendFile`) so the reporter is fully unit-driveable.
 - **On begin** (`onBegin`/`onInit`/equivalent) — `resolveShardSuffix`, then
-  `resolveConfig(env, options)` and `resolveCommit(env, config.commitOverride)`. On a
+  `resolveConfig(env, options, warn)` and `resolveCommit(env, config.commitOverride)`. On a
   `ReporterConfigError`, `log.error` it and stash it — surfaced early, but **not** a build failure.
 - **Per test** (`onTestEnd`/`onTestCaseResult`/equivalent) — `readCiKey`; skip if `null`. Keep the
   **final attempt** per test id (highest retry wins). Store `{ ciKey, status: map<Runner>Status(...),
   durationMs, retry, reportedAt? }`.
 - **On end** (`onEnd`/`onTestRunEnd`/equivalent) — bail if there was a config error; build
-  `CiResultInput[]`; if empty, log "nothing to submit"; if no commit, warn + skip
-  (`unresolvedCommitMessage()`). Otherwise:
+  `CiResultInput[]`; if empty, log "nothing to submit"; if no commit, log the
+  `unresolvedCommitMessage()` notice and **carry on** (a missing commit is fine). Build the
+  request with `commit` and `component` only when present. Then:
   - **dry-run** (`config.dryRun`) → `ping(config, { ciKey })` + `writeSummary(..., { dryRun: true,
     lines: buildSummaryLines(results, null, { pending: true }) })`. POST nothing.
   - **normal** → `submitAll(config, request, { fetchImpl, retries, sleep, identity: {
@@ -92,8 +93,8 @@ A default class implementing the runner's `Reporter` interface. Copy the structu
 
 Always pass `identity: { reporterName: REPORTER_NAME, shardSuffix }` to `submitAll`. `ci-core`
 derives a content-addressed `Idempotency-Key` per chunk (`sha256(commit ⋄ environment ⋄
-reporterName ⋄ shardSuffix [⋄ chunkN])`), so distinct shards never collide and a shard re-run
-no-ops server-side. `submitAll` also chunks beyond `MAX_RESULTS_PER_CALL` (2000) for you.
+reporterName ⋄ shardSuffix [⋄ chunkN])`, with a per-submission nonce in place of the commit when there is none), so distinct shards never collide and a
+shard re-run of the same commit no-ops server-side. Without a commit only retries within one submission dedupe. `submitAll` also chunks beyond `MAX_RESULTS_PER_CALL` (2000) for you.
 
 ### 6. `writeSummary`
 

@@ -1,4 +1,4 @@
-# Conventions: annotation · status mapping · commit & environment
+# Conventions: annotation · status mapping · commit, component & environment
 
 Three shared producer rules every reporter obeys. They live in `ci-core` (the shared parts) and
 in each reporter's `src/map.ts` (the runner-specific glue).
@@ -48,7 +48,7 @@ Two invariants:
   pure). Each reporter keeps a per-test-id map and keeps the highest-retry (last) attempt — see
   `onTestEnd`/`onTestCaseResult`.
 
-## 3. Commit auto-detect; environment never defaulted
+## 3. Commit auto-detect; component optional; environment never defaulted
 
 **Commit** (`ci-core/commit.ts`, `resolveCommit`): an explicit override first
 (`NOHOTFIX_COMMIT` / the `commit` option), then recognized CI-provider variables, in order:
@@ -57,14 +57,23 @@ Two invariants:
 GITHUB_SHA · CI_COMMIT_SHA · CIRCLE_SHA1 · BUILDKITE_COMMIT
 ```
 
-If none resolve, the commit is `null` and the reporter **skips submission with a clear warning**.
-It **never** guesses (e.g. `git rev-parse HEAD`) — a guessed SHA is wrong in detached/shallow CI
-checkouts and would silently corrupt a gate.
+If none resolve, the commit is `null`: the reporter prints a one-line notice and **still submits**,
+with no `commit` in the body. That is fine, because the server matches results to an open run by
+`ci_key`, environment and time; the commit is attribution only (it is shown on the result and kept
+in the record). The reporter does not fall back to `git rev-parse HEAD`, which is wrong in
+detached or shallow CI checkouts and would record a misleading commit.
+
+**Component** (`ci-core/config.ts`): optional, from `NOHOTFIX_COMPONENT` (or the `component`
+option). It names the component the tests belong to and, like the commit, is attribution only. It
+must match `^[A-Za-z0-9_.-]{1,100}$`; a value that does not is dropped with a warning and the
+results are reported without a component. The run is never failed for it. Reporters do not report
+deployments; that is the job of the deployment step in the customer's pipeline.
 
 **Environment** (`ci-core/config.ts`, `resolveConfig`): `NOHOTFIX_ENVIRONMENT` (or the
 `environment` option) is **required** and **never defaulted**. A missing environment throws
 `ReporterConfigError` up front, before any test work is wasted. There is no "prod by default" —
-because environment is part of the exact-match key, a wrong default matches the wrong run.
+because environment is part of how results are matched to a run, a wrong default matches the
+wrong run.
 
 Env vars always take priority over reporter options (`resolveConfig`).
 </content>

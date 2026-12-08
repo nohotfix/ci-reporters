@@ -29,8 +29,9 @@ Construct the reporter with test hooks (`env`, `fetchImpl`, `logger`, `setExitCo
 - unreachable API / thrown network error / `5xx` / `429` → **`warned`**, no throw, `setExitCode`
   **never** called with 1 (job stays green). Inject `sleep` so back-off is instant.
 - `401`/`403` → fail clearly (`setExitCode(1)`); `400` → fail clearly.
-- no commit resolvable → warn + skip (nothing submitted); missing token/env → config error surfaced,
-  build **not** failed.
+- no commit resolvable → a notice, and results are **still submitted** without `commit` (dry run
+  still pings); invalid `NOHOTFIX_COMPONENT` → warning, submitted without `component`; missing
+  token/env → config error surfaced, build **not** failed.
 - dry-run → `ping` called, nothing POSTed.
 
 ### 3. `contract.test.ts` — the 056 oracle

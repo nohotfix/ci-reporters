@@ -13,7 +13,12 @@ export type {
   ReporterConfig,
 } from './types.js';
 
-export { resolveConfig, ReporterConfigError, DEFAULT_API_URL } from './config.js';
+export {
+  resolveConfig,
+  ReporterConfigError,
+  DEFAULT_API_URL,
+  COMPONENT_KEY_PATTERN,
+} from './config.js';
 export { mapStatus, type RunnerOutcome } from './status.js';
 export {
   resolveCommit,

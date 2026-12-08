@@ -31,7 +31,7 @@ installs exactly one package and there is no public `ci-core` API to version.
 |---|---|---|
 | `types.ts` | `CiStatus`, `EmittableCiStatus`, `CiResultInput`, `SubmitRequest`, `IngestionDisposition`, `PingResult`, `ReporterConfig`, … | the in-memory model mirroring the 056 contract |
 | `status.ts` | `mapStatus`, `RunnerOutcome` | runner outcome → server status (never silently `passed`) |
-| `commit.ts` | `resolveCommit`, `COMMIT_ENV_VARS`, `unresolvedCommitMessage` | CI-provider commit auto-detect (never invents one) |
+| `commit.ts` | `resolveCommit`, `COMMIT_ENV_VARS`, `unresolvedCommitMessage` | CI-provider commit auto-detect (no `git` fallback; a missing commit is reported without one) |
 | `config.ts` | `resolveConfig`, `ReporterConfigError`, `DEFAULT_API_URL` | env > options, required-field validation |
 | `idempotency.ts` | `buildIdempotencyKey`, `chunk`, `MAX_RESULTS_PER_CALL` | content-addressed key + 2000-cap chunking |
 | `transport.ts` | `submitResults`, `submitAll`, `ping`, `CiTransportError` | resilient-by-default POST + the warn-vs-fail matrix |

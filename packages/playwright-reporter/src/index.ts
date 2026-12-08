@@ -109,7 +109,7 @@ export default class NoHotfixReporter implements Reporter {
   onBegin(config?: FullConfig): void {
     this.shardSuffix = resolveShardSuffix(this.env, config);
     try {
-      this.config = resolveConfig(this.env, this.options);
+      this.config = resolveConfig(this.env, this.options, (m) => this.log.warn(`[NoHotfix] ${m}`));
       this.commit = resolveCommit(this.env, this.config.commitOverride);
     } catch (error) {
       this.configError = error instanceof Error ? error : new Error(String(error));
@@ -147,13 +147,12 @@ export default class NoHotfixReporter implements Reporter {
       return;
     }
 
-    if (!this.commit.commit) {
-      this.log.warn(`[NoHotfix] ${unresolvedCommitMessage()}`);
-      return;
-    }
+    // No commit is fine: results match an open run by ci_key, environment and time.
+    if (!this.commit.commit) this.log.info(`[NoHotfix] ${unresolvedCommitMessage()}`);
 
     const request: SubmitRequest = {
-      commit: this.commit.commit,
+      ...(this.commit.commit ? { commit: this.commit.commit } : {}),
+      ...(config.component ? { component: config.component } : {}),
       environment: config.environment,
       results,
     };
@@ -167,6 +166,8 @@ export default class NoHotfixReporter implements Reporter {
       writeSummary(
         {
           apiUrl: config.apiUrl,
+          commit: this.commit.commit,
+          component: config.component,
           dryRun: true,
           lines: buildSummaryLines(results, null, { pending: true }),
           warnings: [],
@@ -187,6 +188,8 @@ export default class NoHotfixReporter implements Reporter {
       writeSummary(
         {
           apiUrl: config.apiUrl,
+          commit: this.commit.commit,
+          component: config.component,
           dryRun: false,
           // Only render the per-test table when the server confirmed a disposition; if every
           // chunk warned (disposition null), just surface the warnings — never claim "accepted".

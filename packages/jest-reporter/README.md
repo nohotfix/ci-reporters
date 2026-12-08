@@ -37,7 +37,7 @@ module.exports = {
 | `NOHOTFIX_ENVIRONMENT` | e.g. `production` or `staging` |
 
 ```yaml
-# .github/workflows/ci.yml — the commit is auto-resolved from GITHUB_SHA
+# .github/workflows/ci.yml — the commit is auto-resolved from GITHUB_SHA (optional attribution)
 - run: npx jest
   env:
     NOHOTFIX_INGEST_TOKEN: ${{ secrets.NOHOTFIX_INGEST_TOKEN }}
@@ -97,7 +97,8 @@ All options can be set via env var (preferred — they take priority) or the rep
 | `NOHOTFIX_INGEST_TOKEN` | — (secret) | **yes** | org-scoped ingest token |
 | `NOHOTFIX_ENVIRONMENT` | `environment` | **yes** | the run's environment |
 | `NOHOTFIX_API_URL` | `apiUrl` | no | self-hosted override (default `https://api.nohotfix.com`) |
-| `NOHOTFIX_COMMIT` | `commit` | no | override; else auto-resolved from CI |
+| `NOHOTFIX_COMPONENT` | `component` | no | the component these tests belong to (attribution; `^[A-Za-z0-9_.-]{1,100}$`) |
+| `NOHOTFIX_COMMIT` | `commit` | no | override; else auto-resolved from CI. Attribution only; if none resolves, results are reported without one |
 | `NOHOTFIX_DRY_RUN` | `dryRun` | no | validate + print, submit nothing |
 | `JEST_SHARD_INDEX` | — | no | shard identity (else parsed from `--shard`) |
 
@@ -128,7 +129,7 @@ remain a permanent, universal fallback.
 You can adopt it **test-by-test**: only tagged tests are submitted, so a mixed suite reports its
 tagged subset and leaves the rest to the fallback. The reporter emits the *exact same* 056 ingestion
 contract (`commit` + `environment` + `results[]`) the JUnit/title-token path and the Action produce,
-so both can target the **same commit + environment** during a migration — the server converges them
+so both can target the **same environment** during a migration — the server converges them
 (last write wins). Once every automated test carries an `nhf.tag`, remove the `[nhf:ci_key]` title
 tokens and the Action step. Nothing server-side changes.
 

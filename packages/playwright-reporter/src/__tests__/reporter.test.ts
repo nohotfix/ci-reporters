@@ -167,19 +167,85 @@ describe('NoHotfixReporter (US1)', () => {
     expect(body.results[0].ciKey).toBe('runtime.key');
   });
 
-  it('skips submission (warns) when no commit resolves', async () => {
+  // 118: a missing commit is fine. Results match an open run by ci_key, environment and time.
+  it('submits without a commit when none resolves, with a notice', async () => {
     const fetchImpl = makeFetch({});
     const { logger, lines } = makeLogger();
     const reporter = new NoHotfixReporter({
-      env: { NOHOTFIX_INGEST_TOKEN: 't', NOHOTFIX_ENVIRONMENT: 'e' }, // no GITHUB_SHA
+      env: { NOHOTFIX_INGEST_TOKEN: 't', NOHOTFIX_ENVIRONMENT: 'e' } /* no GITHUB_SHA */,
       fetchImpl,
       logger,
     });
     await run(reporter, [
       [makeTest('t1', [{ type: 'nhf', description: 'k' }]), makeResult('passed')],
     ]);
-    expect(fetchImpl).not.toHaveBeenCalled();
-    expect(lines.some((l) => l.level === 'warn' && /NOHOTFIX_COMMIT/.test(l.msg))).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body).not.toHaveProperty('commit');
+    expect(body).toMatchObject({ environment: 'e', results: [{ ciKey: 'k' }] });
+    expect(
+      lines.some(
+        (l) => /results are reported without one/.test(l.msg) && /NOHOTFIX_COMMIT/.test(l.msg),
+      ),
+    ).toBe(true);
+  });
+
+  it('dry run works without a commit: pings and POSTs nothing', async () => {
+    const fetchImpl = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/ci/ping')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, org: { slug: 'a', name: 'Acme' } }),
+        } as unknown as Response;
+      }
+      throw new Error(`unexpected POST to ${url} during dry-run`);
+    });
+    const { logger, lines } = makeLogger();
+    const reporter = new NoHotfixReporter({
+      env: { NOHOTFIX_INGEST_TOKEN: 't', NOHOTFIX_ENVIRONMENT: 'e', NOHOTFIX_DRY_RUN: 'true' },
+      fetchImpl,
+      logger,
+    });
+    await run(reporter, [
+      [makeTest('t1', [{ type: 'nhf', description: 'k' }]), makeResult('passed')],
+    ]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(fetchImpl.mock.calls[0]![0])).toContain('/api/ci/ping');
+    expect(lines.some((l) => /DRY RUN — nothing was submitted/.test(l.msg))).toBe(true);
+  });
+
+  it('sends NOHOTFIX_COMPONENT as the component', async () => {
+    const fetchImpl = makeFetch({});
+    const { logger } = makeLogger();
+    const reporter = new NoHotfixReporter({
+      env: { ...baseEnv, NOHOTFIX_COMPONENT: 'quote-api' },
+      fetchImpl,
+      logger,
+    });
+    await run(reporter, [
+      [makeTest('t1', [{ type: 'nhf', description: 'k' }]), makeResult('passed')],
+    ]);
+    const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body).toMatchObject({ commit: 'abc123', component: 'quote-api' });
+  });
+
+  it('drops an invalid component with a warning and still submits', async () => {
+    const fetchImpl = makeFetch({});
+    const { logger, lines } = makeLogger();
+    const reporter = new NoHotfixReporter({
+      env: { ...baseEnv, NOHOTFIX_COMPONENT: 'not a key' },
+      fetchImpl,
+      logger,
+    });
+    await run(reporter, [
+      [makeTest('t1', [{ type: 'nhf', description: 'k' }]), makeResult('passed')],
+    ]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body).not.toHaveProperty('component');
+    expect(lines.some((l) => l.level === 'warn' && /not a key/.test(l.msg))).toBe(true);
   });
 
   it('logs a clear error and does not submit when config is missing', async () => {

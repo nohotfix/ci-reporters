@@ -7,6 +7,7 @@ const config: ReporterConfig = {
   environment: 'production',
   apiUrl: 'https://api.nohotfix.com',
   commitOverride: null,
+  component: null,
   dryRun: true,
 };
 

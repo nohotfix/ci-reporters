@@ -44,7 +44,7 @@ The shipped `packages/vitest-reporter/src/{index,map}.ts` and
    (unknown → `broken`), `readCiKey`, `resolveShardSuffix`, the reserved tag constant, and the
    lifecycle-hook wiring in `index.ts`.
 3. **Preserve the invariants**: peer-dep the runner; bundle `ci-core`; report the final attempt;
-   never invent a commit; never default the environment; NoHotfix problems warn (only 401/403/400
+   a missing commit is fine (notice, then submit; no `git` fallback); never default the environment; NoHotfix problems warn (only 401/403/400
    fail clearly); always pass the shard-aware idempotency identity to `submitAll`.
 4. **Make it real**: add the `examples/<runner>-app` dogfood, the three test files, README,
    CHANGELOG, and the release-matrix entry in `.github/workflows/release.yml`.

@@ -6,7 +6,13 @@ export const MAX_RESULTS_PER_CALL = 2000;
 const NUL = '\0';
 
 export interface IdempotencyParts {
-  commit: string;
+  /**
+   * Null when no commit resolved. The key then uses `invocation` instead, so two pipeline runs never share
+   * a key: a commit is what made a re-run of the same build safe to deduplicate (118, security review).
+   */
+  commit: string | null;
+  /** A per-submission nonce, used only when `commit` is null. Shared by every chunk and retry of one submission. */
+  invocation?: string;
   environment: string;
   /** A stable per-reporter constant (e.g. `'playwright'`) — reproducible across versions. */
   reporterName: string;
@@ -23,9 +29,11 @@ export interface IdempotencyParts {
  * - Distinct shards → distinct keys (no collision on fan-in).
  * - A re-run of the same shard → identical key → the server no-ops (dedup).
  * - Each chunk of an oversized submission dedups independently (chunk suffix).
+ * - No commit → keyed on the submission's nonce: retries dedup, later pipeline runs never do.
  */
 export function buildIdempotencyKey(parts: IdempotencyParts): string {
-  const segments = [parts.commit, parts.environment, parts.reporterName, parts.shardSuffix];
+  const build = parts.commit ?? `no-commit:${parts.invocation ?? ''}`;
+  const segments = [build, parts.environment, parts.reporterName, parts.shardSuffix];
   if (parts.chunkIndex !== undefined) segments.push(`chunk${parts.chunkIndex}`);
   return createHash('sha256').update(segments.join(NUL)).digest('hex');
 }

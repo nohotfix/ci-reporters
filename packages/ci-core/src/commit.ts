@@ -2,9 +2,10 @@
  * Commit resolution (FR-005 / D5).
  *
  * Priority: an explicit override first, then recognized CI-provider variables. If none
- * resolve, the commit is `null` and the source is `none` — the reporter then SKIPS submission
- * and emits a clear message (it MUST NOT invent a commit, e.g. from `git rev-parse HEAD`,
- * which is wrong in detached/shallow CI checkouts and silently corrupts a gate).
+ * resolve, the commit is `null` and the source is `none`. The reporter prints a notice and
+ * still submits: the server matches results to an open run by ci_key, environment and time,
+ * so the commit is attribution only and a missing one is fine. The reporter does not fall
+ * back to `git rev-parse HEAD`, which is wrong in detached or shallow CI checkouts.
  */
 
 /** Recognized CI-provider commit env vars, in priority order (covers the Tier-1 providers). */
@@ -35,11 +36,11 @@ export function resolveCommit(env: NodeJS.ProcessEnv, override?: string | null):
   return { commit: null, source: 'none' };
 }
 
-/** A clear, actionable message for the unresolved-commit case (FR-005). */
+/** The notice printed when no commit resolves (FR-005). Submission still goes ahead. */
 export function unresolvedCommitMessage(): string {
+  const vars = COMMIT_ENV_VARS.slice(0, -1).join(', ') + ' or ' + COMMIT_ENV_VARS.at(-1);
   return (
-    'NoHotfix reporter: could not resolve the commit under test from any known CI variable ' +
-    `(${COMMIT_ENV_VARS.join(', ')}). Set NOHOTFIX_COMMIT explicitly. ` +
-    'Skipping submission — no results were sent (the reporter never guesses a commit).'
+    `NoHotfix reporter: no commit could be resolved from ${vars}; ` +
+    'results are reported without one. Set NOHOTFIX_COMMIT to record it.'
   );
 }

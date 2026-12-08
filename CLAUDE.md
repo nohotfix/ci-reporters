@@ -47,8 +47,11 @@ the key expansion guide, and the `/new-reporter <runner>` command.
   bad token (401/403) or a malformed payload (400) fails clearly. See `docs/resilience.md`.
 - **Never silently `passed`** — an unknown/ambiguous runner outcome maps to `broken`, so the
   gate is never falsely satisfied. See `docs/conventions.md`.
-- **Never invent a commit** — auto-detect from CI vars or `NOHOTFIX_COMMIT`; otherwise skip and
-  warn. Environment is never defaulted. See `docs/conventions.md`.
+- **A missing commit is fine** — the commit is auto-detected from CI vars or `NOHOTFIX_COMMIT`;
+  when none resolves the reporter prints a notice and still submits. The server matches results to
+  an open run by `ci_key`, environment and time; commit and component (`NOHOTFIX_COMMIT`,
+  `NOHOTFIX_COMPONENT`) are attribution only. The reporter never falls back to `git rev-parse HEAD`.
+  Environment is never defaulted. See `docs/conventions.md`.
 - **Never commit `dist/`** — the bundle is built on release, not stored in git.
 
 ## Entry points
