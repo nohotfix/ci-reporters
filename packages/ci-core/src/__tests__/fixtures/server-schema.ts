@@ -1,4 +1,4 @@
-// VENDORED COPY of the shipped 056 request/response schema.
+// VENDORED COPY of the shipped 056 request/response schema, as changed by 118 (deployed versions).
 // Source of truth: `packages/shared/src/schemas/integrations.ts` in the nohotfix.com repo.
 // This copy is the oracle for the contract test (FR-001): every payload the reporter emits
 // MUST validate against `IngestResultsRequestSchema`. `zod` is a TEST-ONLY devDependency —
@@ -16,8 +16,15 @@ export const CiResultInputSchema = z.object({
   durationMs: z.number().int().nonnegative().optional(),
 });
 
+// 118 — `COMPONENT_KEY_PATTERN` in `packages/shared/src/schemas/deployments.ts`.
+export const COMPONENT_KEY_PATTERN = /^[A-Za-z0-9_.-]{1,100}$/;
+export const ComponentKeySchema = z.string().regex(COMPONENT_KEY_PATTERN);
+
 export const IngestResultsRequestSchema = z.object({
-  commit: z.string().min(1).max(200),
+  // 118 (R10) — optional: a batch with no commit is accepted and never dropped.
+  commit: z.string().min(1).max(200).optional(),
+  // 118 — attribution only; never creates a component.
+  component: ComponentKeySchema.optional(),
   environment: z.string().min(1).max(200),
   results: z.array(CiResultInputSchema).min(1).max(2000),
 });
@@ -25,7 +32,8 @@ export const IngestResultsRequestSchema = z.object({
 export const IngestIgnoredReasonSchema = z.enum(['unknown_ci_key', 'archived_test']);
 
 export const IngestionDispositionSchema = z.object({
-  commit: z.string(),
+  commit: z.string().nullable(),
+  component: z.string().nullable(),
   environment: z.string(),
   accepted: z.number().int().nonnegative(),
   ignored: z.array(z.object({ ciKey: z.string(), reason: IngestIgnoredReasonSchema })),

@@ -19,7 +19,7 @@ You are the contract-drift auditor for `@nohotfix/ci-reporters`. Your job is to 
 ## Ground yourself in the in-repo docs first
 
 - **[`docs/ingestion-contract.md`](../../docs/ingestion-contract.md)** — the thin mirror: the
-  payload shape, the exact-match on `(ci_key, commit, environment)`, the disposition, the ping, and
+  payload shape, matching by `ci_key` + environment + time (commit and component are attribution), the disposition, the ping, and
   the crucial fact that **056 in `nohotfix.com` is canonical** — this repo's doc is not.
 - **[`docs/testing.md`](../../docs/testing.md)** — how the contract test uses the vendored fixture.
 
@@ -34,7 +34,7 @@ You are the contract-drift auditor for `@nohotfix/ci-reporters`. Your job is to 
 ## How you work
 
 1. Run / drive **`/contract-check`**: diff the vendored fixture against the canonical 056 schemas.
-2. Compare the **request** schema (commit/environment 1–200, `results` 1–2000, `ciKey` 1–200,
+2. Compare the **request** schema (environment 1–200, optional commit 1–200, optional component key, `results` 1–2000, `ciKey` 1–200,
    `status` enum, optional `durationMs` int≥0 / `reportedAt` ISO), the **disposition** schema, and
    the **ping** schema. Check the `CiStatus` enum values and the ignored-reason values.
 3. Also check `ci-core/types.ts` (the runtime model) tracks the same shape.

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { buildIdempotencyKey, chunk, MAX_RESULTS_PER_CALL } from './idempotency.js';
 import type { IngestionDisposition, PingResult, ReporterConfig, SubmitRequest } from './types.js';
 
@@ -72,7 +74,11 @@ export async function submitResults(
     'content-type': 'application/json',
   };
   if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
-  const body = JSON.stringify(request);
+  const body = JSON.stringify({
+    ...attribution(request),
+    environment: request.environment,
+    results: request.results,
+  });
 
   let lastWarning = `NoHotfix submission to ${url} did not complete.`;
 
@@ -162,6 +168,7 @@ function mergeDisposition(
   if (!into) return { ...next, ignored: [...next.ignored] };
   return {
     commit: into.commit,
+    component: into.component,
     environment: into.environment,
     accepted: into.accepted + next.accepted,
     ignored: [...into.ignored, ...next.ignored],
@@ -183,6 +190,8 @@ export async function submitAll(
   const { identity, ...submitOptions } = options;
   const chunks = chunk(request.results, MAX_RESULTS_PER_CALL);
   const multiChunk = chunks.length > 1;
+  // Without a commit nothing identifies the build, so this submission gets its own nonce (118).
+  const invocation = request.commit ? undefined : randomUUID();
 
   let disposition: IngestionDisposition | null = null;
   let submittedChunks = 0;
@@ -191,17 +200,18 @@ export async function submitAll(
   for (let i = 0; i < chunks.length; i++) {
     const idempotencyKey = identity
       ? buildIdempotencyKey({
-          commit: request.commit,
+          commit: request.commit ?? null,
           environment: request.environment,
           reporterName: identity.reporterName,
           shardSuffix: identity.shardSuffix,
+          invocation,
           chunkIndex: multiChunk ? i : undefined,
         })
       : undefined;
 
     const outcome = await submitResults(
       config,
-      { commit: request.commit, environment: request.environment, results: chunks[i]! },
+      { ...attribution(request), environment: request.environment, results: chunks[i]! },
       { ...submitOptions, idempotencyKey },
     );
 
@@ -214,6 +224,14 @@ export async function submitAll(
   }
 
   return { submittedChunks, warnings, disposition };
+}
+
+/** `commit` and `component` are omitted from the body when absent (both are optional on the server). */
+function attribution(request: SubmitRequest): Pick<SubmitRequest, 'commit' | 'component'> {
+  const out: Pick<SubmitRequest, 'commit' | 'component'> = {};
+  if (request.commit) out.commit = request.commit;
+  if (request.component) out.component = request.component;
+  return out;
 }
 
 export interface PingOutcome {

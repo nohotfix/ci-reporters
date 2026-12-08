@@ -8,12 +8,13 @@ automated member / drives the run's Go/No-Go gate — with **no curl step and no
 
 ```bash
 # 1. Seed a NoHotfix automated test with ci_key `checkout.new-user.complete`
-#    and start an in-progress run on a known commit + environment.
+#    and start an in-progress run on a known environment.
 # 2. Mint an ingest token (Settings → Integrations).
 
 export NOHOTFIX_INGEST_TOKEN=nhf_...           # the minted token
 export NOHOTFIX_ENVIRONMENT=production         # must match the run's environment
-export NOHOTFIX_COMMIT=<the run's commit>      # or rely on GITHUB_SHA in CI
+export NOHOTFIX_COMPONENT=web                 # optional: the component these tests belong to
+export NOHOTFIX_COMMIT=<commit>               # optional attribution; GITHUB_SHA in CI
 export NOHOTFIX_API_URL=http://localhost:3001  # point at your NoHotfix API
 
 pnpm --filter @nohotfix/example-cypress-app dogfood

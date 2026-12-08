@@ -26,7 +26,8 @@ See [`docs/ingestion-contract.md`](../../docs/ingestion-contract.md); the
 
 2. **Diff the schemas.** With a checkout of `nohotfix.com` available, compare the vendored fixture to
    the canonical file, focusing on the ingest-side schemas:
-   - `IngestResultsRequestSchema` (commit/environment `min(1).max(200)`, `results` `min(1).max(2000)`)
+   - `IngestResultsRequestSchema` (environment `min(1).max(200)`, optional commit `min(1).max(200)`,
+     optional component `^[A-Za-z0-9_.-]{1,100}$`, `results` `min(1).max(2000)`)
    - `CiResultInputSchema` (`ciKey` `min(1).max(200)`, `status`, optional `reportedAt` datetime /
      `durationMs` int nonnegative)
    - `CiStatusSchema` enum (`passed·failed·broken·not_executed·skipped`)

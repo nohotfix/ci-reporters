@@ -35,6 +35,14 @@ describe('buildIdempotencyKey (D6)', () => {
     expect(keys.size).toBe(4);
   });
 
+  it('a null commit keys on the submission nonce: stable for one submission, distinct across runs (118)', () => {
+    const run1 = { ...base, commit: null, invocation: 'n1' };
+    expect(buildIdempotencyKey(run1)).toMatch(/^[0-9a-f]{64}$/);
+    expect(buildIdempotencyKey(run1)).toBe(buildIdempotencyKey({ ...run1 }));
+    expect(buildIdempotencyKey(run1)).not.toBe(buildIdempotencyKey({ ...run1, invocation: 'n2' }));
+    expect(buildIdempotencyKey(run1)).not.toBe(buildIdempotencyKey(base));
+  });
+
   it('differs per chunk but is stable for the same chunk index', () => {
     const c0 = buildIdempotencyKey({ ...base, chunkIndex: 0 });
     const c1 = buildIdempotencyKey({ ...base, chunkIndex: 1 });
@@ -65,12 +73,14 @@ const config: ReporterConfig = {
   environment: 'production',
   apiUrl: 'https://api.nohotfix.com',
   commitOverride: null,
+  component: null,
   dryRun: false,
 };
 
 function dispositionFor(n: number) {
   return {
     commit: 'c1',
+    component: null,
     environment: 'production',
     accepted: n,
     ignored: [],
@@ -84,6 +94,32 @@ function manyResults(n: number): CiResultInput[] {
 }
 
 describe('submitAll', () => {
+  it('submits with no commit; two submissions get different keys, so a later run is never deduplicated (118)', async () => {
+    const fetchImpl = vi.fn(async (_i: string | URL | Request, _init?: RequestInit) => {
+      return { ok: true, status: 200, json: async () => dispositionFor(1) } as unknown as Response;
+    });
+    const result = await submitAll(
+      config,
+      { environment: 'production', results: manyResults(1) },
+      { fetchImpl, sleep: async () => {}, identity: { reporterName: 'vitest', shardSuffix: '0' } },
+    );
+    expect(result.submittedChunks).toBe(1);
+    const init = fetchImpl.mock.calls[0]![1] as RequestInit;
+    const first = (init.headers as Record<string, string>)['idempotency-key'];
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('commit');
+
+    await submitAll(
+      config,
+      { environment: 'production', results: manyResults(1) },
+      { fetchImpl, sleep: async () => {}, identity: { reporterName: 'vitest', shardSuffix: '0' } },
+    );
+    const second = ((fetchImpl.mock.calls[1]![1] as RequestInit).headers as Record<string, string>)[
+      'idempotency-key'
+    ];
+    expect(second).not.toBe(first);
+  });
+
   it('submits a single call under the cap, with the base idempotency key (no chunk suffix)', async () => {
     const fetchImpl = vi.fn(async (_i: string | URL | Request, _init?: RequestInit) => {
       return { ok: true, status: 200, json: async () => dispositionFor(3) } as unknown as Response;

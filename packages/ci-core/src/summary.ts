@@ -48,6 +48,9 @@ function duration(ms?: number): string {
 
 export interface SummaryContext {
   apiUrl: string;
+  /** Attribution printed with the summary when set. */
+  commit?: string | null;
+  component?: string | null;
   dryRun: boolean;
   lines: SummaryLine[];
   warnings: string[];
@@ -78,6 +81,8 @@ export function writeSummary(ctx: SummaryContext, deps: SummaryDeps): void {
         `${accepted} accepted, ${ignored} ignored.`,
     );
   }
+  const attribution = attributionLine(ctx);
+  if (attribution && (ctx.dryRun || ctx.lines.length > 0)) deps.info(`[NoHotfix] ${attribution}`);
 
   for (const line of ctx.lines) {
     const tail = line.reason ? `  (${line.reason})` : '';
@@ -90,6 +95,14 @@ export function writeSummary(ctx: SummaryContext, deps: SummaryDeps): void {
   }
 
   writeStepSummary(ctx, deps, { accepted, ignored });
+}
+
+/** "Commit … · component …", omitting what is absent; empty when neither is set. */
+function attributionLine(ctx: SummaryContext): string {
+  const parts: string[] = [];
+  if (ctx.commit) parts.push(`Commit ${ctx.commit}`);
+  if (ctx.component) parts.push(`component ${ctx.component}`);
+  return parts.join(' · ');
 }
 
 function writeStepSummary(
@@ -114,6 +127,7 @@ function writeStepSummary(
   const md =
     `### ${heading}\n\n` +
     (ctx.ping ? `_${ctx.ping.ok ? '✓' : '✗'} ${ctx.ping.message}_\n\n` : '') +
+    (attributionLine(ctx) ? `${attributionLine(ctx)}\n\n` : '') +
     `**${ctx.lines.length}** result(s) → \`${ctx.apiUrl}\`` +
     (ctx.dryRun ? '' : ` — ${counts.accepted} accepted, ${counts.ignored} ignored`) +
     `\n\n| Test (ci_key) | Status | Duration | Disposition |\n|---|---|---|---|\n${rows}\n`;

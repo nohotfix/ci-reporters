@@ -26,10 +26,13 @@ through).
 **Submit — `POST /api/ci/results`**, body:
 
 ```
-{ commit, environment, results: [ { ciKey, status, durationMs?, reportedAt? }, … ] }
+{ commit?, component?, environment, results: [ { ciKey, status, durationMs?, reportedAt? }, … ] }
 ```
 
-- `commit`, `environment` — 1–200 chars each (required).
+- `environment` — 1–200 chars (required).
+- `commit` — 1–200 chars, optional. Omitted when the reporter could not resolve one.
+- `component` — optional, `^[A-Za-z0-9_.-]{1,100}$`. Omitted when not configured. Stored as
+  attribution; it never creates a component.
 - `results` — 1–2000 items (the reporter chunks beyond 2000; see `ci-core/idempotency.ts`).
 - `ciKey` — 1–200 chars; `status` — one of the server enum (below); `durationMs` — int ≥ 0;
   `reportedAt` — ISO-8601. Both optional.
@@ -40,20 +43,23 @@ through).
 *emits* `passed | failed | broken | skipped`; `not_executed` is a **server-side inference** (a run
 member that never got a report) — the reporter never sends it.
 
-## Exact-match
+## Matching
 
-The server matches each result to an in-progress run by an **exact match on
-`(ci_key, commit, environment)`**. All three must line up — this is why the reporter never invents
-a commit and never defaults the environment (see [`conventions.md`](conventions.md)); a wrong value
-silently matches nothing.
+The server matches each result to an open run by **`ci_key`, environment and time** (the batch
+was received at or after the run started). The commit and component are **attribution only**:
+they are recorded with the result but play no part in matching, so a batch with no commit is
+accepted and never dropped. This is why the environment is required and never defaulted (see
+[`conventions.md`](conventions.md)): a wrong environment matches the wrong run, or none.
 
 ## Disposition (the 200 response)
 
 An honest per-submission accounting the reporter renders back to the developer:
 
 ```
-{ commit, environment, accepted, ignored: [ { ciKey, reason } ], appliedToLibrary, appliedToOpenRuns }
+{ commit, component, environment, accepted, ignored: [ { ciKey, reason } ], appliedToLibrary, appliedToOpenRuns }
 ```
+
+- `commit`, `component` — echoed back; `null` when the batch did not carry them.
 
 - `accepted` — results the server applied.
 - `ignored` — results dropped, each with a `reason` (`unknown_ci_key`, `archived_test`, …). The

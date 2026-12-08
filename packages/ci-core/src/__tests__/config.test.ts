@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_API_URL, ReporterConfigError, resolveConfig } from '../config.js';
 
 describe('resolveConfig', () => {
@@ -11,6 +11,7 @@ describe('resolveConfig', () => {
     expect(config.environment).toBe('production');
     expect(config.apiUrl).toBe(DEFAULT_API_URL);
     expect(config.commitOverride).toBeNull();
+    expect(config.component).toBeNull();
     expect(config.dryRun).toBe(false);
   });
 
@@ -82,5 +83,49 @@ describe('resolveConfig', () => {
 
   it('names both missing values at once', () => {
     expect(() => resolveConfig({})).toThrow(/token.*environment/s);
+  });
+});
+
+describe('resolveConfig — component (118)', () => {
+  const base = { NOHOTFIX_INGEST_TOKEN: 't', NOHOTFIX_ENVIRONMENT: 'e' };
+
+  it('reads NOHOTFIX_COMPONENT', () => {
+    expect(resolveConfig({ ...base, NOHOTFIX_COMPONENT: 'quote-api' }).component).toBe('quote-api');
+  });
+
+  it('falls back to options.component', () => {
+    expect(resolveConfig(base, { component: 'web_1.2' }).component).toBe('web_1.2');
+  });
+
+  it('lets NOHOTFIX_COMPONENT win over options.component', () => {
+    expect(
+      resolveConfig({ ...base, NOHOTFIX_COMPONENT: 'from-env' }, { component: 'from-opt' })
+        .component,
+    ).toBe('from-env');
+  });
+
+  it('drops a value outside the key pattern with a warning, and does not throw', () => {
+    const warnings: string[] = [];
+    const config = resolveConfig({ ...base, NOHOTFIX_COMPONENT: 'quote api' }, {}, (m) =>
+      warnings.push(m),
+    );
+    expect(config.component).toBeNull();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/quote api/);
+    expect(warnings[0]).toMatch(/without a component/);
+  });
+
+  it('drops a value over 100 characters', () => {
+    const warn = vi.fn();
+    expect(
+      resolveConfig({ ...base, NOHOTFIX_COMPONENT: 'a'.repeat(101) }, {}, warn).component,
+    ).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('does not warn when no component is set', () => {
+    const warn = vi.fn();
+    resolveConfig(base, {}, warn);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

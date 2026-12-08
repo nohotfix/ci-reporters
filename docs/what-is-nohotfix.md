@@ -10,8 +10,9 @@ point is to make "should we ship?" an evidence-backed decision instead of a vibe
 Automated members start a run in an `awaiting` state: the gate knows the test exists but hasn't
 heard back from CI yet. Something has to **report the result back** so the gate can re-evaluate.
 That return path is the **056 CI ingestion contract** (`POST /api/ci/results`): a producer sends
-`{ commit, environment, results[] }`, and the server matches each result to an in-progress run by
-`(ci_key, commit, environment)` and flips the member (`awaiting → passed/failed/broken/skipped`).
+`{ environment, results[] }` (plus an optional `commit` and `component`, which are attribution
+only), and the server matches each result to an open run by `ci_key`, environment and time, and
+flips the member (`awaiting → passed/failed/broken/skipped`).
 
 ## Where this repo sits
 
@@ -25,7 +26,7 @@ That return path is the **056 CI ingestion contract** (`POST /api/ci/results`): 
    └─────────────────────────────┘
              │  POST /api/ci/results   (the 056 contract)
              ▼
-   NoHotfix server → matches (ci_key, commit, environment) → drives the run's Go/No-Go gate
+   NoHotfix server → matches (ci_key, environment, time) → drives the run's Go/No-Go gate
 ```
 
 A reporter is a **producer** of that contract. It is the better-DX alternative to the two older
@@ -37,7 +38,7 @@ producers:
 
 A first-party reporter cuts all of that: one install, one config line, one `ci_key` tag per test.
 It emits the **exact same 056 payload** the older paths do, so a repo can migrate test-by-test and
-even run both against the same commit + environment while it does (the server converges them).
+even run both against the same environment while it does (the server converges them).
 
 ## Why "reporter", not "server"
 

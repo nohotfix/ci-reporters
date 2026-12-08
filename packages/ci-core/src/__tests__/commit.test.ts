@@ -31,7 +31,7 @@ describe('resolveCommit', () => {
     expect(r.commit).toBe('gh');
   });
 
-  it('returns null + source "none" when nothing resolves (never invents HEAD)', () => {
+  it('returns null + source "none" when nothing resolves (no git HEAD fallback)', () => {
     expect(resolveCommit({})).toEqual({ commit: null, source: 'none' });
   });
 
@@ -46,5 +46,12 @@ describe('resolveCommit', () => {
 
   it('the unresolved message names the override to set', () => {
     expect(unresolvedCommitMessage()).toMatch(/NOHOTFIX_COMMIT/);
+  });
+
+  it('the unresolved message says results are still reported, not skipped (118)', () => {
+    const message = unresolvedCommitMessage();
+    expect(message).toMatch(/results are reported without one/);
+    expect(message).toMatch(/GITHUB_SHA, CI_COMMIT_SHA, CIRCLE_SHA1 or BUILDKITE_COMMIT/);
+    expect(message).not.toMatch(/skip/i);
   });
 });
