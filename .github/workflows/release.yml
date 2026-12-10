@@ -4,9 +4,12 @@ name: Release
 # no committed dist, no stored NPM_TOKEN, no AI in the release path. Publishing uses
 # GitHub Actions OIDC trusted publishing + npm provenance.
 #
-# To cut a release: tag the package version, then create a GitHub Release for that tag
-# (or run this workflow manually). Configure the npm package's "Trusted Publisher" to this
-# repo + workflow first, so no long-lived token is needed.
+# To cut a release, either:
+#   - publish a GitHub Release whose tag is `<package>@<version>`, e.g.
+#     `@nohotfix/vitest-reporter@0.1.0` — the package and version come from the tag; or
+#   - run this workflow manually and choose the package — it publishes the version in that
+#     package's package.json at the chosen ref.
+# Each package's npm "Trusted Publisher" must point at this repo + this workflow first.
 
 on:
   release:
@@ -17,7 +20,6 @@ on:
         description: 'Workspace package to publish'
         required: true
         type: choice
-        default: '@nohotfix/playwright-reporter'
         options:
           - '@nohotfix/playwright-reporter'
           - '@nohotfix/vitest-reporter'
@@ -33,20 +35,81 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+
+      # Work out what to publish, and refuse anything ambiguous before building.
+      - name: Resolve package
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT: ${{ github.event.inputs.package }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "release" ]; then
+            # Tag format: <package>@<version>, e.g. @nohotfix/vitest-reporter@0.1.0
+            if [[ ! "$TAG" =~ ^(@nohotfix/[a-z-]+-reporter)@([0-9]+\.[0-9]+\.[0-9]+.*)$ ]]; then
+              echo "::error::Release tag '$TAG' is not '<package>@<version>' (e.g. @nohotfix/vitest-reporter@0.1.0)"
+              exit 1
+            fi
+            PACKAGE="${BASH_REMATCH[1]}"
+            TAG_VERSION="${BASH_REMATCH[2]}"
+          else
+            PACKAGE="$INPUT"
+            TAG_VERSION=""
+          fi
+          DIR="packages/${PACKAGE#@nohotfix/}"
+          if [ ! -f "$DIR/package.json" ]; then
+            echo "::error::No workspace package at $DIR for $PACKAGE"
+            exit 1
+          fi
+          VERSION=$(node -p "require('./$DIR/package.json').version")
+          if [ -n "$TAG_VERSION" ] && [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "::error::Tag says $TAG_VERSION but $DIR/package.json says $VERSION"
+            exit 1
+          fi
+          echo "Publishing $PACKAGE@$VERSION from $DIR"
+          echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
       - run: corepack enable # provides pnpm from package.json "packageManager"
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          # Trusted publishing needs npm >= 11.5.1; Node 20 ships npm 10, so use 22 and upgrade npm.
+          node-version: 22
           registry-url: 'https://registry.npmjs.org'
           cache: pnpm
+      - run: npm install -g npm@latest
       - run: pnpm install --frozen-lockfile
+
       # Build + verify on the release commit — the bundle is produced here, never committed.
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
-      # Publish the customer-facing reporter with provenance. ci-core is bundled in, not published.
+
+      # pnpm pack rewrites workspace: specifiers; npm publish does the OIDC exchange and
+      # provenance. ci-core is bundled into the reporter, never published.
+      - name: Pack
+        # pnpm 9 `pack` does not accept --filter, so run it from the package directory.
+        working-directory: ${{ steps.target.outputs.dir }}
+        run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+      - name: Refuse a tarball that depends on a private package
+        run: |
+          set -euo pipefail
+          TARBALL=$(ls "$RUNNER_TEMP"/pack/*.tgz)
+          mkdir -p "$RUNNER_TEMP/inspect"
+          tar -xzf "$TARBALL" -C "$RUNNER_TEMP/inspect"
+          PKG="$RUNNER_TEMP/inspect/package"
+          if node -e 'const j=require(process.argv[1]); process.exit(Object.keys({...j.dependencies,...j.peerDependencies,...j.optionalDependencies}).includes("@nohotfix/ci-core")?1:0)' "$PKG/package.json"; then
+            echo "Manifest OK"
+          else
+            echo "::error::The packed manifest depends on @nohotfix/ci-core, which is never published"
+            exit 1
+          fi
+          # Match real imports only: doc comments mention ci-core by name, harmlessly.
+          if grep -lE "(from|import\() *['\"]@nohotfix/ci-core" "$PKG"/dist/*.d.ts "$PKG"/dist/*.d.cts; then
+            echo "::error::The published type files above still import @nohotfix/ci-core"
+            exit 1
+          fi
+          echo "Types OK"
       - name: Publish
-        run: pnpm --filter "${PACKAGE}" publish --no-git-checks --provenance --access public
-        env:
-          PACKAGE: ${{ github.event.inputs.package || '@nohotfix/playwright-reporter' }}
-          NPM_CONFIG_PROVENANCE: 'true'
+        run: npm publish "$RUNNER_TEMP"/pack/*.tgz --provenance --access public

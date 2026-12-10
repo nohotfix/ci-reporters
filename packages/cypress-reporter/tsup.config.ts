@@ -6,7 +6,8 @@ export default defineConfig({
   // pull `ci-core` (Node `fetch`/`crypto`) into Cypress's bundler.
   entry: ['src/index.ts', 'src/support.ts'],
   format: ['esm', 'cjs'],
-  dts: true,
+  // Inline ci-core's types too: it is private, so a published .d.ts must not import it.
+  dts: { resolve: [/@nohotfix\/ci-core/] },
   clean: true,
   sourcemap: true,
   target: 'node20',

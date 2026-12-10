@@ -12,7 +12,7 @@ Each reporter's `tsup.config.ts` (see `packages/vitest-reporter/tsup.config.ts`)
 export default defineConfig({
   entry: ['src/index.ts'],
   format: ['esm', 'cjs'],   // dual — customers on ESM or CJS both work
-  dts: true,                // emit .d.ts types
+  dts: { resolve: [/@nohotfix\/ci-core/] },  // emit .d.ts, with ci-core's types inlined
   clean: true,              // wipe dist/ each build
   sourcemap: true,
   target: 'node20',
@@ -35,6 +35,8 @@ dist/index.js   (ESM)   dist/index.cjs   (CJS)   dist/index.d.ts   (types)   + .
 1. **`ci-core` is `noExternal` (bundled in).** It is `private: true` and never published — the only
    way its code reaches a customer is inside a reporter's bundle. Match `@nohotfix/ci-core` in
    `noExternal` so tsup inlines it. There is no `ci-core` version for a customer to resolve.
+   The same goes for its types (`dts.resolve`), and it is a **devDependency** of each reporter,
+   never a dependency: the packed manifest must not name it.
 
 2. **The runner is `external` (never bundled).** The runner (`@playwright/test`, `vitest`, and its
    subpaths) is a **peerDependency** the customer already has. Bundling it would duplicate the

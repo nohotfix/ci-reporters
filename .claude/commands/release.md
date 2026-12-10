@@ -27,17 +27,23 @@ Publish one reporter to npm via the repo's real workflow
    add the `<version>` section to `packages/<name>/CHANGELOG.md` (move `unreleased` → the version;
    `0.x` until dogfooded against a live run, then `1.0.0`). Confirm `<package>` is in the
    `workflow_dispatch` `options:` list in `release.yml`.
-3. **Commit + tag** on a branch, open a PR, merge to `main` (per the repo's branch flow).
-4. **Publish** — create a **GitHub Release** for the tag (or run the **Release** workflow via
-   `workflow_dispatch` and pick `<package>`). The workflow then, on `ubuntu-latest` with
+3. **Commit** on a branch, open a PR, merge to `main` (per the repo's branch flow). If this is the
+   package's **first** publish, the name must be claimed by hand first and its Trusted Publisher
+   configured: see "First publish of a new package" in `docs/releasing.md`.
+4. **Publish** — create a **GitHub Release** on `main` with the tag `<package>@<version>` (e.g.
+   `@nohotfix/vitest-reporter@0.1.0`; any other tag fails), or run the **Release** workflow via
+   `workflow_dispatch` and pick `<package>`. The workflow then, on `ubuntu-latest` with
    `id-token: write`:
    ```
-   corepack enable → setup-node@20 (registry npmjs, cache pnpm)
+   resolve the package; a tag/package.json version mismatch fails here
+   corepack enable → setup-node@22 (registry npmjs, cache pnpm) → npm install -g npm@latest
    pnpm install --frozen-lockfile
    pnpm build          # bundle produced here, on the release commit
    pnpm typecheck
    pnpm test           # incl. the 056 contract test
-   pnpm --filter "<package>" publish --no-git-checks --provenance --access public
+   pnpm pack           # from the package directory
+   refuse a tarball that depends on, or whose types import, @nohotfix/ci-core
+   npm publish <tarball> --provenance --access public
    ```
 5. **Verify** the package appears on npm with a provenance attestation. `@nohotfix/ci-core` is
    **bundled in, not published** — never publish it separately.
@@ -46,6 +52,6 @@ Publish one reporter to npm via the repo's real workflow
 
 - One package per release. Each reporter versions independently; `ci-core` changes ride along in
   whichever reporter you cut.
-- The default `workflow_dispatch` package is `@nohotfix/playwright-reporter` — always confirm the
-  choice matches `<package>`.
+- `workflow_dispatch` has no default package — you always choose one. It publishes the version in
+  that package's `package.json` at the ref you run it on.
 </content>

@@ -4,20 +4,39 @@
   "description": "Report Jest results into NoHotfix to drive the run's Go/No-Go gate — zero curl, zero JUnit, zero title tokens.",
   "keywords": ["jest", "jest-reporter", "nohotfix", "ci", "qa", "release"],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nohotfix/ci-reporters.git",
+    "directory": "packages/jest-reporter"
+  },
+  "homepage": "https://github.com/nohotfix/ci-reporters/tree/main/packages/jest-reporter#readme",
+  "bugs": {
+    "url": "https://github.com/nohotfix/ci-reporters/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./globals": {
-      "types": "./dist/globals.d.ts",
-      "import": "./dist/globals.js",
-      "require": "./dist/globals.cjs"
+      "import": {
+        "types": "./dist/globals.d.ts",
+        "default": "./dist/globals.js"
+      },
+      "require": {
+        "types": "./dist/globals.d.cts",
+        "default": "./dist/globals.cjs"
+      }
     }
   },
   "files": ["dist", "README.md"],
@@ -34,10 +53,8 @@
   "peerDependencies": {
     "jest": ">=29.0.0"
   },
-  "dependencies": {
-    "@nohotfix/ci-core": "workspace:*"
-  },
   "devDependencies": {
+    "@nohotfix/ci-core": "workspace:*",
     "@jest/reporters": "^29.7.0",
     "@jest/test-result": "^29.7.0",
     "jest": "^29.7.0"
