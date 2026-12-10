@@ -41,8 +41,9 @@ the key expansion guide, and the `/new-reporter <runner>` command.
 - **Toolchain**: pnpm (`packageManager: pnpm@9`) + Turborepo + tsup (dual ESM+CJS+types).
   Node ≥ 20. TypeScript `strict` + `verbatimModuleSyntax` (`tsconfig.base.json`).
 - **Zero runtime dependencies** — Node 20 built-in `fetch`/`crypto` only. The runner is a
-  **peerDependency** (never bundled); `@nohotfix/ci-core` is a `workspace:*` dep that tsup
-  bundles in. `zod` is a **test-only** devDependency (the 056 contract oracle).
+  **peerDependency** (never bundled); `@nohotfix/ci-core` is a `workspace:*` **devDependency** that tsup
+  bundles in, code and types (`noExternal` + `dts.resolve`). Never a `dependency`: it is not on
+  npm, so a published reporter that depends on it fails to install. `zod` is a **test-only** devDependency (the 056 contract oracle).
 - **Resilient by default** — a NoHotfix problem never red-fails the customer's test job. Only a
   bad token (401/403) or a malformed payload (400) fails clearly. See `docs/resilience.md`.
 - **Never silently `passed`** — an unknown/ambiguous runner outcome maps to `broken`, so the

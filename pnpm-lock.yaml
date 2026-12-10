@@ -114,20 +114,15 @@ importers:
         version: 3.25.76
 
   packages/cypress-reporter:
-    dependencies:
+    devDependencies:
       '@nohotfix/ci-core':
         specifier: workspace:*
         version: link:../ci-core
-    devDependencies:
       cypress:
         specifier: ^13.17.0
         version: 13.17.0
 
   packages/jest-reporter:
-    dependencies:
-      '@nohotfix/ci-core':
-        specifier: workspace:*
-        version: link:../ci-core
     devDependencies:
       '@jest/reporters':
         specifier: ^29.7.0
@@ -135,26 +130,27 @@ importers:
       '@jest/test-result':
         specifier: ^29.7.0
         version: 29.7.0
+      '@nohotfix/ci-core':
+        specifier: workspace:*
+        version: link:../ci-core
       jest:
         specifier: ^29.7.0
         version: 29.7.0(@types/node@22.20.0)
 
   packages/playwright-reporter:
-    dependencies:
+    devDependencies:
       '@nohotfix/ci-core':
         specifier: workspace:*
         version: link:../ci-core
-    devDependencies:
       '@playwright/test':
         specifier: ^1.49.0
         version: 1.61.1
 
   packages/vitest-reporter:
-    dependencies:
+    devDependencies:
       '@nohotfix/ci-core':
         specifier: workspace:*
         version: link:../ci-core
-    devDependencies:
       vitest:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@22.20.0)

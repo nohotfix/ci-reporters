@@ -21,10 +21,15 @@ this command produces the skeleton for it.
   - `scripts`: `build: "tsup"`, `typecheck: "tsc --noEmit"`, `test: "vitest run"`,
     `lint: "prettier --check \"src/**/*.ts\""`, `clean: "rm -rf dist .turbo"`.
   - `peerDependencies`: `{ "<runner>": ">=<min>" }`  ← the runner, never bundled.
-  - `dependencies`: `{ "@nohotfix/ci-core": "workspace:*" }`  ← bundled in by tsup.
+  - `devDependencies`: `{ "@nohotfix/ci-core": "workspace:*" }`  ← bundled in by tsup. **Never**
+    `dependencies`: ci-core is not on npm, so the published package would fail to install.
+  - `repository`: `{ "type": "git", "url": "git+https://github.com/nohotfix/ci-reporters.git",
+    "directory": "packages/<runner>-reporter" }` — npm rejects provenance without it.
+  - `exports`: per-condition types (`import` → `.d.ts`, `require` → `.d.cts`), as the others do.
   - `devDependencies`: `{ "<runner>": "^<recent>" }`.
   - `publishConfig`: `{ "access": "public", "provenance": true }`.
-- **`tsup.config.ts`** — copy an existing one; keep `noExternal: [/@nohotfix\/ci-core/]`; set
+- **`tsup.config.ts`** — copy an existing one; keep `noExternal: [/@nohotfix\/ci-core/]` and
+  `dts: { resolve: [/@nohotfix\/ci-core/] }`; set
   `external: ['<runner>', /* any import subpaths you use */]`. (esm+cjs, dts, clean, sourcemap,
   target `node20`.)
 - **`tsconfig.json`** — `{ "extends": "../../tsconfig.base.json", "compilerOptions": { "rootDir":

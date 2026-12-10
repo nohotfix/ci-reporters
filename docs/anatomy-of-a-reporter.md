@@ -23,7 +23,9 @@ In `packages/<runner>-reporter/package.json`:
 - `peerDependencies`: the runner (e.g. `"cypress": ">=13.0.0"`) — **never a regular dep, never
   bundled**. The customer already has the runner installed.
 - `devDependencies`: the same runner (so the package builds/tests here).
-- `dependencies`: `"@nohotfix/ci-core": "workspace:*"` — the only real dep; tsup bundles it in.
+- `devDependencies`: `"@nohotfix/ci-core": "workspace:*"` — tsup bundles its code and types in, so the
+  published package has **no** dependency on it (it is not on npm; listing it under `dependencies`
+  would make every install fail).
 - `publishConfig`: `{ "access": "public", "provenance": true }`; `files: ["dist", "README.md"]`;
   `type: "module"`; dual `exports` (types/import/require); `engines.node >= 20`.
 - `scripts`: `build: tsup`, `typecheck: tsc --noEmit`, `test: vitest run`,
@@ -37,7 +39,8 @@ Copy `tsup.config.ts` from an existing reporter and change only the `external` l
 export default defineConfig({
   entry: ['src/index.ts'],
   format: ['esm', 'cjs'],
-  dts: true, clean: true, sourcemap: true, target: 'node20',
+  dts: { resolve: [/@nohotfix\/ci-core/] },   // inline ci-core's types too
+  clean: true, sourcemap: true, target: 'node20',
   noExternal: [/@nohotfix\/ci-core/],   // bundle the private core IN
   external: ['<runner>', /* its subpaths, e.g. '<runner>/reporter' */], // keep the runner OUT
 });

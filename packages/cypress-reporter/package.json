@@ -4,20 +4,39 @@
   "description": "Report Cypress results into NoHotfix to drive the run's Go/No-Go gate — zero curl, zero JUnit, zero title tokens.",
   "keywords": ["cypress", "cypress-plugin", "nohotfix", "ci", "qa", "release"],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nohotfix/ci-reporters.git",
+    "directory": "packages/cypress-reporter"
+  },
+  "homepage": "https://github.com/nohotfix/ci-reporters/tree/main/packages/cypress-reporter#readme",
+  "bugs": {
+    "url": "https://github.com/nohotfix/ci-reporters/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./support": {
-      "types": "./dist/support.d.ts",
-      "import": "./dist/support.js",
-      "require": "./dist/support.cjs"
+      "import": {
+        "types": "./dist/support.d.ts",
+        "default": "./dist/support.js"
+      },
+      "require": {
+        "types": "./dist/support.d.cts",
+        "default": "./dist/support.cjs"
+      }
     }
   },
   "files": ["dist", "README.md"],
@@ -34,10 +53,8 @@
   "peerDependencies": {
     "cypress": ">=13.0.0"
   },
-  "dependencies": {
-    "@nohotfix/ci-core": "workspace:*"
-  },
   "devDependencies": {
+    "@nohotfix/ci-core": "workspace:*",
     "cypress": "^13.17.0"
   },
   "publishConfig": {
